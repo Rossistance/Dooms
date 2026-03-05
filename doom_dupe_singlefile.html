@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#07090d" />
+  <title>HELLGATE 1993 — Single File FPS</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --panel: rgba(10, 12, 18, 0.82);
+      --line: rgba(255,255,255,0.12);
+      --text: #e8edf4;
+      --muted: #9aa8bb;
+      --accent: #f04b37;
+      --accent2: #f5a623;
+      --good: #5ad66f;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+    }
+    body {
+      display: grid;
+      place-items: center;
+    }
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #000;
+    }
+    .hud {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      pointer-events: none;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-shadow: 0 2px 0 rgba(0,0,0,0.8);
+    }
+    .hud .block {
+      background: linear-gradient(180deg, rgba(22,24,30,.9), rgba(10,12,18,.76));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      min-width: 100px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.22);
+    }
+    .hud .label { display:block; font-size: 10px; color: var(--muted); }
+    .hud .value { display:block; font-size: 24px; line-height: 1.05; }
+    .topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+      pointer-events: none;
+    }
+    .chip {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      backdrop-filter: blur(6px);
+    }
+    .center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(circle at 50% 30%, rgba(255,90,50,0.16), transparent 30%),
+        linear-gradient(180deg, rgba(0,0,0,0.40), rgba(0,0,0,0.86));
+      z-index: 3;
+    }
+    .panel {
+      width: min(760px, 100%);
+      background: linear-gradient(180deg, rgba(18,22,29,.95), rgba(9,11,16,.95));
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+    }
+    .title {
+      font-size: clamp(28px, 5vw, 62px);
+      line-height: 0.95;
+      margin: 0 0 10px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0 0 18px;
+      max-width: 62ch;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .card strong { display: block; margin-bottom: 4px; }
+    .card span { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 16px;
+    }
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(180deg, #ff6b43, #d93d2b);
+      box-shadow: 0 10px 30px rgba(217,61,43,0.35);
+    }
+    button.secondary {
+      color: var(--text);
+      background: rgba(255,255,255,0.08);
+      box-shadow: none;
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .small { font-size: 12px; color: var(--muted); }
+    .hidden { display: none !important; }
+
+    .controls {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 44vh;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .stick {
+      position: absolute;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(24px, env(safe-area-inset-bottom));
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+    }
+    .stick .knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 72px;
+      height: 72px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.2), rgba(255,255,255,.06));
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .btns {
+      position: absolute;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(24px, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: 88px 88px;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .touch-btn {
+      width: 88px;
+      height: 88px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      user-select: none;
+      font-size: 13px;
+      font-weight: 900;
+      color: #fff;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(8px);
+      text-transform: uppercase;
+      text-align: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    .touch-btn.fire {
+      background: linear-gradient(180deg, rgba(240,75,55,.35), rgba(240,75,55,.15));
+      border-color: rgba(240,75,55,0.32);
+    }
+    .reticle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0.9;
+    }
+    .reticle::before, .reticle::after {
+      content: "";
+      position: absolute;
+      background: rgba(255,255,255,0.94);
+      box-shadow: 0 0 10px rgba(255,255,255,0.5);
+    }
+    .reticle::before { left: 12px; top: 0; width: 2px; height: 26px; }
+    .reticle::after { left: 0; top: 12px; width: 26px; height: 2px; }
+
+    @media (pointer: fine) {
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="view" width="480" height="270"></canvas>
+    <canvas id="fx" width="480" height="270"></canvas>
+    <div class="reticle"></div>
+    <div class="topbar">
+      <div class="chip" id="objective">Objective: purge the complex</div>
+      <div class="chip" id="mode">Desktop: WASD + Mouse + Click</div>
+    </div>
+    <div class="hud">
+      <div class="block"><span class="label">Health</span><span class="value" id="health">100</span></div>
+      <div class="block"><span class="label">Armor</span><span class="value" id="armor">25</span></div>
+      <div class="block"><span class="label">Ammo</span><span class="value" id="ammo">60</span></div>
+      <div class="block"><span class="label">Kills</span><span class="value" id="kills">0/0</span></div>
+    </div>
+    <div class="controls">
+      <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+      <div class="btns">
+        <div class="touch-btn" id="turnLeft">Turn<br>◀</div>
+        <div class="touch-btn" id="turnRight">Turn<br>▶</div>
+        <div class="touch-btn" id="useBtn">Use<br>Door</div>
+        <div class="touch-btn fire" id="fireBtn">Fire</div>
+      </div>
+    </div>
+
+    <div class="center" id="menu">
+      <div class="panel">
+        <h1 class="title">HELLGATE 1993</h1>
+        <p class="subtitle">
+          A single-file, DOOM-inspired retro FPS built to run in Chrome and on iPhone browsers. It captures the corridor combat, key-hunt pacing, pickups, enemies, and chunky raycast presentation without copying the original copyrighted assets or code.
+        </p>
+        <div class="grid">
+          <div class="card"><strong>Mission</strong><span>Find the red key, unlock the exit, survive the final push.</span></div>
+          <div class="card"><strong>Desktop</strong><span>WASD move, mouse look, click / space fire, E use, Shift sprint.</span></div>
+          <div class="card"><strong>Touch</strong><span>Left thumb moves, turn buttons rotate, FIRE shoots, USE opens doors.</span></div>
+          <div class="card"><strong>Single file</strong><span>No build step. One HTML file with all logic, visuals, and audio.</span></div>
+        </div>
+        <div class="actions">
+          <button id="startBtn">Start Operation</button>
+          <button class="secondary" id="restartBtn">Reset</button>
+          <span class="small">Tip: on iPhone, open in browser and add to Home Screen for a cleaner full-screen feel.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById('view');
+    const fxCanvas = document.getElementById('fx');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const fx = fxCanvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const HALF_H = H / 2;
+    const FOV = Math.PI / 3;
+    const TEX = 64;
+    const MAX_DIST = 22;
+    const MOVE_SPEED = 3.3;
+    const SPRINT_MULT = 1.55;
+    const TURN_SPEED = 2.2;
+    const MOUSE_SENS = 0.0022;
+    const PLAYER_RADIUS = 0.22;
+
+    const ui = {
+      menu: document.getElementById('menu'),
+      start: document.getElementById('startBtn'),
+      restart: document.getElementById('restartBtn'),
+      health: document.getElementById('health'),
+      armor: document.getElementById('armor'),
+      ammo: document.getElementById('ammo'),
+      kills: document.getElementById('kills'),
+      objective: document.getElementById('objective'),
+      mode: document.getElementById('mode')
+    };
+
+    const mapRows = [
+      '################',
+      '#......#.......#',
+      '#.##.#.#.###.#.#',
+      '#r#..#.#...#.#.#',
+      '#.#.##.###.#.#.#',
+      '#.#....D...#.#.#',
+      '#.####.#####.#.#',
+      '#......#.....#.#',
+      '###.##.#.###.#.#',
+      '#...##...#...#.#',
+      '#.#.######.###.#',
+      '#.#...........X#',
+      '#.##############',
+      '#..............#',
+      '#......P.......#',
+      '################'
+    ];
+
+    const map = mapRows.map(r => r.split(''));
+    const playerStart = { x: 7.5, y: 14.5, angle: -Math.PI / 2 };
+
+    const textures = createTextures();
+    const spriteSheets = createSprites();
+    let audioCtx;
+
+    const game = {
+      running: false,
+      won: false,
+      flash: 0,
+      hurtFlash: 0,
+      message: 'Find the red key',
+      doorTimer: 0,
+      player: {
+        x: playerStart.x,
+        y: playerStart.y,
+        angle: playerStart.angle,
+        health: 100,
+        armor: 25,
+        ammo: 60,
+        keys: { red: false },
+        weaponCooldown: 0,
+        stepPhase: 0,
+      },
+      enemies: [],
+      pickups: [],
+      totalKills: 0,
+      kills: 0,
+      exitOpen: false,
+      lastTime: 0,
+      zBuffer: new Float32Array(W)
+    };
+
+    const keys = Object.create(null);
+    const touchState = {
+      moveX: 0,
+      moveY: 0,
+      turnLeft: false,
+      turnRight: false,
+      fire: false,
+      use: false,
+      dragging: false,
+      stickId: null
+    };
+
+    function resetWorld() {
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          if (map[y][x] === 'P') map[y][x] = '.';
+          if (map[y][x] === 'r') map[y][x] = '.';
+          if (map[y][x] === 'a') map[y][x] = '.';
+          if (map[y][x] === 'm') map[y][x] = '.';
+        }
+      }
+      game.player.x = playerStart.x;
+      game.player.y = playerStart.y;
+      game.player.angle = playerStart.angle;
+      game.player.health = 100;
+      game.player.armor = 25;
+      game.player.ammo = 60;
+      game.player.keys.red = false;
+      game.player.weaponCooldown = 0;
+      game.player.stepPhase = 0;
+      game.running = false;
+      game.won = false;
+      game.flash = 0;
+      game.hurtFlash = 0;
+      game.kills = 0;
+      game.message = 'Find the red key';
+      game.exitOpen = false;
+      game.enemies = [
+        enemy(2.5, 3.5, 'grunt'),
+        enemy(10.5, 3.5, 'grunt'),
+        enemy(4.5, 7.5, 'imp'),
+        enemy(8.5, 9.5, 'grunt'),
+        enemy(13.5, 11.0, 'imp'),
+        enemy(12.5, 13.5, 'grunt')
+      ];
+      game.pickups = [
+        pickup(1.5, 3.5, 'redkey'),
+        pickup(5.5, 1.5, 'ammo'),
+        pickup(13.5, 1.5, 'armor'),
+        pickup(1.5, 13.5, 'ammo'),
+        pickup(9.5, 11.5, 'med')
+      ];
+      game.totalKills = game.enemies.length;
+      syncUi();
+    }
+
+    function enemy(x, y, kind) {
+      return {
+        x, y, kind,
+        health: kind === 'imp' ? 55 : 35,
+        cooldown: 0,
+        alive: true,
+        wander: Math.random() * Math.PI * 2,
+      };
+    }
+
+    function pickup(x, y, type) {
+      return { x, y, type, active: true };
+    }
+
+    function syncUi() {
+      ui.health.textContent = Math.max(0, Math.ceil(game.player.health));
+      ui.armor.textContent = Math.max(0, Math.ceil(game.player.armor));
+      ui.ammo.textContent = game.player.ammo;
+      ui.kills.textContent = `${game.kills}/${game.totalKills}`;
+      ui.objective.textContent = `Objective: ${game.message}`;
+    }
+
+    function cellAt(x, y) {
+      const mx = Math.floor(x);
+      const my = Math.floor(y);
+      if (my < 0 || my >= map.length || mx < 0 || mx >= map[0].length) return '#';
+      return map[my][mx];
+    }
+
+    function isWallCell(c) {
+      return c === '#' || c === 'D' || c === 'X';
+    }
+
+    function isBlocked(x, y) {
+      const samples = [
+        [x - PLAYER_RADIUS, y - PLAYER_RADIUS],
+        [x + PLAYER_RADIUS, y - PLAYER_RADIUS],
+        [x - PLAYER_RADIUS, y + PLAYER_RADIUS],
+        [x + PLAYER_RADIUS, y + PLAYER_RADIUS],
+      ];
+      for (const [sx, sy] of samples) {
+        if (isWallCell(cellAt(sx, sy))) return true;
+      }
+      return false;
+    }
+
+    function movePlayer(dx, dy) {
+      const nx = game.player.x + dx;
+      const ny = game.player.y + dy;
+      if (!isBlocked(nx, game.player.y)) game.player.x = nx;
+      if (!isBlocked(game.player.x, ny)) game.player.y = ny;
+    }
+
+    function tryUse() {
+      const px = game.player.x + Math.cos(game.player.angle) * 0.9;
+      const py = game.player.y + Math.sin(game.player.angle) * 0.9;
+      const tx = Math.floor(px);
+      const ty = Math.floor(py);
+      const c = map[ty]?.[tx];
+      if (!c) return;
+      if (c === 'D') {
+        map[ty][tx] = '.';
+        game.message = game.player.keys.red ? 'Door opened — reach the exit' : 'Door opened — find the exit';
+        blip(410, 0.06, 'triangle', 0.03);
+      } else if (c === 'X') {
+        if (!game.player.keys.red) {
+          game.message = 'Exit locked — acquire red key';
+          blip(140, 0.09, 'sawtooth', 0.02);
+        } else {
+          map[ty][tx] = '.';
+          game.exitOpen = true;
+          game.message = 'Exit unlocked — move through the gate';
+          blip(660, 0.12, 'square', 0.04);
+        }
+      }
+      syncUi();
+    }
+
+    function shoot() {
+      if (game.player.weaponCooldown > 0 || game.player.ammo <= 0 || !game.running) return;
+      game.player.weaponCooldown = 0.24;
+      game.player.ammo -= 1;
+      game.flash = 1;
+      blip(120, 0.03, 'square', 0.06);
+      blip(55, 0.05, 'triangle', 0.03, 0.02);
+
+      let best = null;
+      for (const e of game.enemies) {
+        if (!e.alive) continue;
+        const dx = e.x - game.player.x;
+        const dy = e.y - game.player.y;
+        const dist = Math.hypot(dx, dy);
+        const angTo = Math.atan2(dy, dx);
+        let delta = normalizeAngle(angTo - game.player.angle);
+        if (Math.abs(delta) > 0.12 + 0.6 / Math.max(dist, 1)) continue;
+        if (rayOccluded(game.player.x, game.player.y, e.x, e.y, dist)) continue;
+        const score = Math.abs(delta) + dist * 0.03;
+        if (!best || score < best.score) best = { enemy: e, score, dist };
+      }
+      if (best) {
+        best.enemy.health -= 24 + Math.random() * 10;
+        if (best.enemy.health <= 0) {
+          best.enemy.alive = false;
+          game.kills += 1;
+          game.message = game.kills === game.totalKills ? 'Sector clear — reach the exit' : 'Target neutralized';
+          blip(90, 0.08, 'sawtooth', 0.04);
+          blip(220, 0.06, 'square', 0.02, 0.03);
+        } else {
+          blip(240, 0.03, 'sine', 0.025);
+        }
+      }
+      syncUi();
+    }
+
+    function rayOccluded(x1, y1, x2, y2, dist) {
+      const steps = Math.ceil(dist * 14);
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const x = x1 + (x2 - x1) * t;
+        const y = y1 + (y2 - y1) * t;
+        if (isWallCell(cellAt(x, y))) return true;
+      }
+      return false;
+    }
+
+    function damagePlayer(amount) {
+      if (game.player.armor > 0) {
+        const absorb = Math.min(game.player.armor, amount * 0.45);
+        game.player.armor -= absorb;
+        amount -= absorb;
+      }
+      game.player.health -= amount;
+      game.hurtFlash = 1;
+      blip(75, 0.08, 'sawtooth', 0.05);
+      syncUi();
+      if (game.player.health <= 0) {
+        game.player.health = 0;
+        game.running = false;
+        game.message = 'You were overrun';
+        syncUi();
+        showMenu('Mission Failed', 'Tap reset and enter the facility again.');
+      }
+    }
+
+    function collectPickups() {
+      for (const p of game.pickups) {
+        if (!p.active) continue;
+        const d = Math.hypot(p.x - game.player.x, p.y - game.player.y);
+        if (d > 0.7) continue;
+        p.active = false;
+        if (p.type === 'redkey') {
+          game.player.keys.red = true;
+          game.message = 'Red key acquired — unlock the exit';
+        } else if (p.type === 'ammo') {
+          game.player.ammo += 20;
+          game.message = 'Ammo acquired';
+        } else if (p.type === 'armor') {
+          game.player.armor = Math.min(100, game.player.armor + 35);
+          game.message = 'Armor boosted';
+        } else if (p.type === 'med') {
+          game.player.health = Math.min(100, game.player.health + 30);
+          game.message = 'Med pack secured';
+        }
+        blip(520, 0.05, 'triangle', 0.03);
+        syncUi();
+      }
+    }
+
+    function update(dt) {
+      if (!game.running) return;
+      const p = game.player;
+      p.weaponCooldown = Math.max(0, p.weaponCooldown - dt);
+      game.flash = Math.max(0, game.flash - dt * 8);
+      game.hurtFlash = Math.max(0, game.hurtFlash - dt * 3.6);
+
+      let forward = 0;
+      let strafe = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+      if (keys['KeyA']) strafe -= 1;
+      if (keys['KeyD']) strafe += 1;
+      forward += -touchState.moveY;
+      strafe += touchState.moveX;
+
+      const sprint = keys['ShiftLeft'] || keys['ShiftRight'] ? SPRINT_MULT : 1;
+      const moveMag = Math.min(1, Math.hypot(forward, strafe));
+      if (moveMag > 0) {
+        forward /= Math.max(1, Math.hypot(forward, strafe));
+        strafe /= Math.max(1, Math.hypot(forward, strafe));
+      }
+
+      const speed = MOVE_SPEED * sprint * dt;
+      const sin = Math.sin(p.angle);
+      const cos = Math.cos(p.angle);
+      const dx = (cos * forward - sin * strafe) * speed;
+      const dy = (sin * forward + cos * strafe) * speed;
+      movePlayer(dx, dy);
+      p.stepPhase += moveMag * dt * sprint * 10;
+
+      if (keys['ArrowLeft'] || touchState.turnLeft) p.angle -= TURN_SPEED * dt;
+      if (keys['ArrowRight'] || touchState.turnRight) p.angle += TURN_SPEED * dt;
+      p.angle = normalizeAngle(p.angle);
+
+      if ((keys['Space'] || touchState.fire) && p.weaponCooldown <= 0) shoot();
+      if ((keys['KeyE'] || touchState.use)) {
+        touchState.use = false;
+        keys['KeyE'] = false;
+        tryUse();
+      }
+
+      for (const e of game.enemies) {
+        if (!e.alive) continue;
+        e.cooldown = Math.max(0, e.cooldown - dt);
+        const dx = p.x - e.x;
+        const dy = p.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.55) {
+          if (e.cooldown <= 0) {
+            damagePlayer(e.kind === 'imp' ? 12 : 8);
+            e.cooldown = 0.8;
+          }
+          continue;
+        }
+        if (!rayOccluded(e.x, e.y, p.x, p.y, dist) && dist < 8.5) {
+          const speed = (e.kind === 'imp' ? 1.0 : 1.3) * dt;
+          const nx = e.x + (dx / dist) * speed;
+          const ny = e.y + (dy / dist) * speed;
+          if (!isWallCell(cellAt(nx, ny))) {
+            e.x = nx;
+            e.y = ny;
+          }
+          if (dist < 5.2 && e.cooldown <= 0 && Math.random() < 0.9 * dt) {
+            damagePlayer(e.kind === 'imp' ? 8 : 5);
+            e.cooldown = e.kind === 'imp' ? 1.3 : 0.95;
+          }
+        } else {
+          e.wander += (Math.random() - 0.5) * dt * 2;
+          const nx = e.x + Math.cos(e.wander) * dt * 0.35;
+          const ny = e.y + Math.sin(e.wander) * dt * 0.35;
+          if (!isWallCell(cellAt(nx, ny))) {
+            e.x = nx;
+            e.y = ny;
+          }
+        }
+      }
+
+      collectPickups();
+
+      if (game.exitOpen && cellAt(p.x, p.y) === '.') {
+        const nearExit = Math.hypot(p.x - 14.5, p.y - 11.5) < 0.7;
+        if (nearExit) {
+          game.running = false;
+          game.won = true;
+          game.message = 'Complex purged';
+          syncUi();
+          showMenu('Operation Complete', `You cleared ${game.kills}/${game.totalKills} hostiles and escaped.`);
+        }
+      }
+    }
+
+    function castRays() {
+      const p = game.player;
+      for (let x = 0; x < W; x++) {
+        const cameraX = 2 * x / W - 1;
+        const rayAngle = p.angle + Math.atan(cameraX * Math.tan(FOV / 2));
+        const rayDirX = Math.cos(rayAngle);
+        const rayDirY = Math.sin(rayAngle);
+
+        let mapX = Math.floor(p.x);
+        let mapY = Math.floor(p.y);
+        let sideDistX;
+        let sideDistY;
+        const deltaDistX = Math.abs(1 / (rayDirX || 0.00001));
+        const deltaDistY = Math.abs(1 / (rayDirY || 0.00001));
+        let stepX;
+        let stepY;
+        let hit = false;
+        let side = 0;
+        let hitCell = '#';
+
+        if (rayDirX < 0) {
+          stepX = -1;
+          sideDistX = (p.x - mapX) * deltaDistX;
+        } else {
+          stepX = 1;
+          sideDistX = (mapX + 1.0 - p.x) * deltaDistX;
+        }
+        if (rayDirY < 0) {
+          stepY = -1;
+          sideDistY = (p.y - mapY) * deltaDistY;
+        } else {
+          stepY = 1;
+          sideDistY = (mapY + 1.0 - p.y) * deltaDistY;
+        }
+
+        while (!hit) {
+          if (sideDistX < sideDistY) {
+            sideDistX += deltaDistX;
+            mapX += stepX;
+            side = 0;
+          } else {
+            sideDistY += deltaDistY;
+            mapY += stepY;
+            side = 1;
+          }
+          hitCell = map[mapY]?.[mapX] ?? '#';
+          if (isWallCell(hitCell)) hit = true;
+        }
+
+        let perpWallDist;
+        let wallX;
+        if (side === 0) {
+          perpWallDist = (mapX - p.x + (1 - stepX) / 2) / rayDirX;
+          wallX = p.y + perpWallDist * rayDirY;
+        } else {
+          perpWallDist = (mapY - p.y + (1 - stepY) / 2) / rayDirY;
+          wallX = p.x + perpWallDist * rayDirX;
+        }
+        wallX -= Math.floor(wallX);
+        const texX = Math.floor(wallX * TEX) & (TEX - 1);
+        const dist = Math.min(MAX_DIST, Math.max(0.0001, perpWallDist));
+        const lineHeight = Math.floor(H / dist);
+        const drawStart = Math.max(0, Math.floor(-lineHeight / 2 + HALF_H));
+        const drawEnd = Math.min(H - 1, Math.floor(lineHeight / 2 + HALF_H));
+        game.zBuffer[x] = dist;
+
+        const texName = hitCell === 'D' ? 'door' : hitCell === 'X' ? 'exit' : side === 0 ? 'wallA' : 'wallB';
+        const tex = textures[texName];
+        const shade = Math.max(0.18, 1 - dist / MAX_DIST) * (side === 1 ? 0.78 : 1);
+
+        const ceilShade = 0.75 - (x / W) * 0.08;
+        ctx.fillStyle = `rgb(${8*ceilShade}, ${11*ceilShade}, ${18*ceilShade})`;
+        ctx.fillRect(x, 0, 1, drawStart);
+        const floorShade = 0.5;
+        ctx.fillStyle = `rgb(${24*floorShade}, ${18*floorShade}, ${16*floorShade})`;
+        ctx.fillRect(x, drawEnd, 1, H - drawEnd);
+
+        for (let y = drawStart; y < drawEnd; y++) {
+          const d = y * 256 - H * 128 + lineHeight * 128;
+          const texY = Math.min(TEX - 1, Math.max(0, ((d * TEX) / lineHeight / 256) | 0));
+          const idx = (texY * TEX + texX) * 4;
+          const r = tex[idx] * shade;
+          const g = tex[idx + 1] * shade;
+          const b = tex[idx + 2] * shade;
+          ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+
+    function drawSprites() {
+      const p = game.player;
+      const entities = [];
+      for (const e of game.enemies) if (e.alive) entities.push({ x: e.x, y: e.y, type: e.kind });
+      for (const item of game.pickups) if (item.active) entities.push({ x: item.x, y: item.y, type: item.type });
+
+      entities.sort((a, b) => {
+        const da = (a.x - p.x) ** 2 + (a.y - p.y) ** 2;
+        const db = (b.x - p.x) ** 2 + (b.y - p.y) ** 2;
+        return db - da;
+      });
+
+      const dirX = Math.cos(p.angle);
+      const dirY = Math.sin(p.angle);
+      const planeX = -dirY * Math.tan(FOV / 2);
+      const planeY = dirX * Math.tan(FOV / 2);
+
+      for (const s of entities) {
+        const spriteX = s.x - p.x;
+        const spriteY = s.y - p.y;
+        const invDet = 1 / (planeX * dirY - dirX * planeY);
+        const transformX = invDet * (dirY * spriteX - dirX * spriteY);
+        const transformY = invDet * (-planeY * spriteX + planeX * spriteY);
+        if (transformY <= 0.1) continue;
+
+        const spriteScreenX = ((W / 2) * (1 + transformX / transformY)) | 0;
+        const spriteHeight = Math.abs((H / transformY) | 0);
+        const spriteWidth = spriteHeight;
+        const drawStartY = Math.max(0, ((-spriteHeight / 2 + HALF_H) | 0));
+        const drawEndY = Math.min(H - 1, ((spriteHeight / 2 + HALF_H) | 0));
+        const drawStartX = Math.max(0, ((-spriteWidth / 2 + spriteScreenX) | 0));
+        const drawEndX = Math.min(W - 1, ((spriteWidth / 2 + spriteScreenX) | 0));
+        const sprite = spriteSheets[s.type] || spriteSheets.grunt;
+        const alphaMask = sprite.a;
+        const data = sprite.data;
+        const shade = Math.max(0.28, 1 - transformY / 12);
+
+        for (let stripe = drawStartX; stripe < drawEndX; stripe++) {
+          const texX = (((stripe - (-spriteWidth / 2 + spriteScreenX)) * TEX / spriteWidth) | 0);
+          if (transformY >= game.zBuffer[stripe]) continue;
+          for (let y = drawStartY; y < drawEndY; y++) {
+            const d = y * 256 - H * 128 + spriteHeight * 128;
+            const texY = Math.min(TEX - 1, Math.max(0, ((d * TEX) / spriteHeight / 256) | 0));
+            const i = texY * TEX + texX;
+            if (alphaMask[i] < 10) continue;
+            const idx = i * 4;
+            ctx.fillStyle = `rgb(${(data[idx] * shade)|0},${(data[idx+1] * shade)|0},${(data[idx+2] * shade)|0})`;
+            ctx.fillRect(stripe, y, 1, 1);
+          }
+        }
+      }
+    }
+
+    function drawWeapon(time) {
+      const bob = Math.sin(game.player.stepPhase * 2) * 4;
+      const recoil = game.flash * 12;
+      const gunW = 170;
+      const gunH = 104;
+      const x = W / 2 - gunW / 2;
+      const y = H - gunH + 18 + bob + recoil;
+      ctx.fillStyle = '#2f333f';
+      ctx.fillRect(x + 32, y + 18, 110, 58);
+      ctx.fillStyle = '#4b5160';
+      ctx.fillRect(x + 50, y + 6, 74, 26);
+      ctx.fillStyle = '#8a909c';
+      ctx.fillRect(x + 66, y - 4, 44, 16);
+      ctx.fillStyle = '#20242d';
+      ctx.fillRect(x + 72, y - 18, 32, 14);
+      ctx.fillStyle = '#151821';
+      ctx.fillRect(x + 0, y + 42, 170, 58);
+      ctx.fillStyle = '#f04b37';
+      ctx.fillRect(x + 14, y + 54, 16, 30);
+      ctx.fillRect(x + 140, y + 54, 16, 30);
+      if (game.flash > 0) {
+        const alpha = game.flash * 0.95;
+        fx.fillStyle = `rgba(255, 220, 120, ${alpha})`;
+        fx.beginPath();
+        fx.moveTo(W/2, H-120);
+        fx.lineTo(W/2 - 26, H-72);
+        fx.lineTo(W/2 + 26, H-72);
+        fx.closePath();
+        fx.fill();
+      }
+    }
+
+    function drawOverlays() {
+      fx.clearRect(0, 0, W, H);
+      drawWeapon(performance.now() * 0.001);
+      if (game.hurtFlash > 0) {
+        fx.fillStyle = `rgba(255, 40, 30, ${game.hurtFlash * 0.24})`;
+        fx.fillRect(0, 0, W, H);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let y = 0; y < H; y += 2) ctx.fillRect(0, y, W, 1);
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
+      ctx.fillRect(0, 0, W, 16);
+      ctx.fillRect(0, H - 16, W, 16);
+    }
+
+    function render() {
+      castRays();
+      drawSprites();
+      drawOverlays();
+    }
+
+    function loop(ts) {
+      const now = ts || performance.now();
+      const dt = Math.min(0.033, (now - (game.lastTime || now)) / 1000);
+      game.lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function normalizeAngle(a) {
+      while (a < -Math.PI) a += Math.PI * 2;
+      while (a > Math.PI) a -= Math.PI * 2;
+      return a;
+    }
+
+    function showMenu(title, text) {
+      ui.menu.classList.remove('hidden');
+      ui.menu.querySelector('.title').textContent = title;
+      ui.menu.querySelector('.subtitle').textContent = text;
+    }
+
+    function hideMenu() {
+      ui.menu.classList.add('hidden');
+      ui.menu.querySelector('.title').textContent = 'HELLGATE 1993';
+      ui.menu.querySelector('.subtitle').textContent = 'A single-file, DOOM-inspired retro FPS built to run in Chrome and on iPhone browsers. It captures the corridor combat, key-hunt pacing, pickups, enemies, and chunky raycast presentation without copying the original copyrighted assets or code.';
+    }
+
+    function startGame() {
+      game.running = true;
+      game.won = false;
+      game.message = game.player.keys.red ? 'Unlock the exit' : 'Find the red key';
+      syncUi();
+      hideMenu();
+      ensureAudio();
+      if (document.body.requestPointerLock && window.matchMedia('(pointer:fine)').matches) {
+        canvas.requestPointerLock?.();
+      }
+    }
+
+    function createTextures() {
+      const out = {};
+      out.wallA = paintTexture((x, y) => {
+        const mortar = x % 16 === 0 || y % 12 === 0;
+        return mortar ? [74, 62, 68] : [124 + ((x * 5 + y * 2) % 24), 38 + ((x + y) % 16), 32 + ((x * 2) % 12)];
+      });
+      out.wallB = paintTexture((x, y) => {
+        const stripe = (x + ((y >> 2) & 1) * 4) % 20 < 3;
+        return stripe ? [76, 82, 96] : [42 + ((x * 3) % 18), 50 + ((y * 4) % 20), 64 + ((x + y) % 18)];
+      });
+      out.door = paintTexture((x, y) => {
+        const frame = x < 6 || x > 58 || y < 4 || y > 60;
+        const stripe = x % 14 < 2;
+        if (frame) return [100, 84, 36];
+        if (stripe) return [170, 130, 42];
+        return [64 + ((y * 2) % 16), 56 + ((x * 3) % 18), 28];
+      });
+      out.exit = paintTexture((x, y) => {
+        const glow = ((x-32)**2 + (y-32)**2) < 220;
+        if (glow) return [170 + (x%40), 22 + (y%28), 26];
+        const bar = x % 10 < 2;
+        return bar ? [130, 14, 14] : [46, 12, 16];
+      });
+      return out;
+    }
+
+    function paintTexture(fn) {
+      const data = new Uint8ClampedArray(TEX * TEX * 4);
+      for (let y = 0; y < TEX; y++) {
+        for (let x = 0; x < TEX; x++) {
+          const [r, g, b, a = 255] = fn(x, y);
+          const i = (y * TEX + x) * 4;
+          data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = a;
+        }
+      }
+      return data;
+    }
+
+    function createSprites() {
+      return {
+        grunt: sprite((c, a) => {
+          drawCircle(c, a, 32, 18, 12, [236, 180, 152]);
+          drawRect(c, a, 18, 28, 28, 22, [92, 70, 52]);
+          drawRect(c, a, 20, 50, 10, 11, [76, 84, 96]);
+          drawRect(c, a, 34, 50, 10, 11, [76, 84, 96]);
+          drawRect(c, a, 12, 31, 8, 18, [92, 70, 52]);
+          drawRect(c, a, 44, 31, 8, 18, [92, 70, 52]);
+          drawRect(c, a, 24, 36, 16, 5, [164, 54, 42]);
+          drawRect(c, a, 23, 34, 18, 2, [32, 18, 18]);
+        }),
+        imp: sprite((c, a) => {
+          drawCircle(c, a, 32, 16, 12, [140, 86, 54]);
+          drawTriangle(c, a, [22, 10], [28, 0], [30, 14], [210, 86, 44]);
+          drawTriangle(c, a, [42, 10], [36, 0], [34, 14], [210, 86, 44]);
+          drawRect(c, a, 16, 28, 32, 24, [118, 42, 34]);
+          drawRect(c, a, 18, 52, 10, 10, [86, 22, 18]);
+          drawRect(c, a, 36, 52, 10, 10, [86, 22, 18]);
+          drawRect(c, a, 10, 32, 8, 18, [168, 78, 38]);
+          drawRect(c, a, 46, 32, 8, 18, [168, 78, 38]);
+          drawRect(c, a, 25, 35, 14, 4, [235, 180, 64]);
+        }),
+        redkey: sprite((c, a) => {
+          drawRect(c, a, 27, 15, 10, 24, [230, 46, 52]);
+          drawCircle(c, a, 32, 12, 8, [255, 84, 70]);
+          drawRect(c, a, 22, 36, 20, 6, [230, 46, 52]);
+          drawRect(c, a, 22, 42, 4, 9, [230, 46, 52]);
+          drawRect(c, a, 30, 42, 4, 9, [230, 46, 52]);
+        }),
+        ammo: sprite((c, a) => {
+          drawRect(c, a, 18, 20, 28, 30, [80, 94, 112]);
+          drawRect(c, a, 22, 12, 8, 18, [198, 164, 74]);
+          drawRect(c, a, 34, 12, 8, 18, [198, 164, 74]);
+          drawRect(c, a, 18, 20, 28, 6, [136, 146, 162]);
+        }),
+        armor: sprite((c, a) => {
+          drawRect(c, a, 18, 18, 28, 34, [44, 104, 182]);
+          drawRect(c, a, 24, 10, 16, 14, [78, 148, 230]);
+          drawRect(c, a, 26, 30, 12, 6, [200, 224, 255]);
+          drawRect(c, a, 30, 24, 4, 18, [200, 224, 255]);
+        }),
+        med: sprite((c, a) => {
+          drawRect(c, a, 16, 18, 32, 28, [182, 190, 198]);
+          drawRect(c, a, 27, 22, 10, 20, [220, 38, 44]);
+          drawRect(c, a, 22, 27, 20, 10, [220, 38, 44]);
+          drawRect(c, a, 20, 14, 24, 8, [132, 138, 146]);
+        })
+      };
+    }
+
+    function sprite(drawer) {
+      const data = new Uint8ClampedArray(TEX * TEX * 4);
+      const alpha = new Uint8ClampedArray(TEX * TEX);
+      drawer(data, alpha);
+      return { data, a: alpha };
+    }
+
+    function setPx(data, alpha, x, y, col) {
+      if (x < 0 || y < 0 || x >= TEX || y >= TEX) return;
+      const i = y * TEX + x;
+      data[i * 4] = col[0];
+      data[i * 4 + 1] = col[1];
+      data[i * 4 + 2] = col[2];
+      data[i * 4 + 3] = 255;
+      alpha[i] = 255;
+    }
+    function drawRect(data, alpha, x, y, w, h, col) {
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) setPx(data, alpha, xx, yy, col);
+    }
+    function drawCircle(data, alpha, cx, cy, r, col) {
+      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if ((x-cx)*(x-cx)+(y-cy)*(y-cy) <= r*r) setPx(data, alpha, x, y, col);
+    }
+    function drawTriangle(data, alpha, p1, p2, p3, col) {
+      const minX = Math.floor(Math.min(p1[0], p2[0], p3[0]));
+      const maxX = Math.ceil(Math.max(p1[0], p2[0], p3[0]));
+      const minY = Math.floor(Math.min(p1[1], p2[1], p3[1]));
+      const maxY = Math.ceil(Math.max(p1[1], p2[1], p3[1]));
+      const area = edge(p1, p2, p3);
+      for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+        const p = [x + 0.5, y + 0.5];
+        const w0 = edge(p2, p3, p);
+        const w1 = edge(p3, p1, p);
+        const w2 = edge(p1, p2, p);
+        if ((area >= 0 && w0 >= 0 && w1 >= 0 && w2 >= 0) || (area < 0 && w0 <= 0 && w1 <= 0 && w2 <= 0)) setPx(data, alpha, x, y, col);
+      }
+    }
+    function edge(a, b, c) { return (c[0]-a[0])*(b[1]-a[1]) - (c[1]-a[1])*(b[0]-a[0]); }
+
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function blip(freq, dur, type = 'square', gain = 0.03, delay = 0) {
+      try {
+        ensureAudio();
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      } catch (e) {}
+    }
+
+    document.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Space' && game.running) shoot();
+      if (e.code === 'KeyE' && game.running) tryUse();
+    }, { passive: false });
+    document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    document.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === canvas && game.running) {
+        game.player.angle = normalizeAngle(game.player.angle + e.movementX * MOUSE_SENS);
+      }
+    });
+
+    canvas.addEventListener('click', () => {
+      if (!game.running) return;
+      ensureAudio();
+      shoot();
+      if (document.body.requestPointerLock && document.pointerLockElement !== canvas && window.matchMedia('(pointer:fine)').matches) {
+        canvas.requestPointerLock?.();
+      }
+    });
+
+    ui.start.addEventListener('click', startGame);
+    ui.restart.addEventListener('click', () => {
+      resetWorld();
+      showMenu('HELLGATE 1993', 'A single-file, DOOM-inspired retro FPS built to run in Chrome and on iPhone browsers. It captures the corridor combat, key-hunt pacing, pickups, enemies, and chunky raycast presentation without copying the original copyrighted assets or code.');
+    });
+
+    const stick = document.getElementById('stick');
+    const knob = document.getElementById('knob');
+    function setStick(clientX, clientY) {
+      const rect = stick.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      const max = rect.width * 0.34;
+      if (dist > max) { dx = dx / dist * max; dy = dy / dist * max; }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      touchState.moveX = dx / max;
+      touchState.moveY = dy / max;
+    }
+    function clearStick() {
+      knob.style.transform = 'translate(-50%, -50%)';
+      touchState.moveX = 0; touchState.moveY = 0;
+      touchState.dragging = false; touchState.stickId = null;
+    }
+    stick.addEventListener('pointerdown', (e) => {
+      touchState.dragging = true;
+      touchState.stickId = e.pointerId;
+      setStick(e.clientX, e.clientY);
+      stick.setPointerCapture(e.pointerId);
+    });
+    stick.addEventListener('pointermove', (e) => {
+      if (touchState.dragging && e.pointerId === touchState.stickId) setStick(e.clientX, e.clientY);
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev => stick.addEventListener(ev, clearStick));
+
+    function bindHold(id, field, onTap) {
+      const el = document.getElementById(id);
+      el.addEventListener('pointerdown', (e) => {
+        ensureAudio();
+        touchState[field] = true;
+        el.setPointerCapture?.(e.pointerId);
+        if (onTap) onTap();
+      });
+      const off = () => touchState[field] = false;
+      ['pointerup','pointercancel','lostpointercapture'].forEach(ev => el.addEventListener(ev, off));
+    }
+    bindHold('turnLeft', 'turnLeft');
+    bindHold('turnRight', 'turnRight');
+    bindHold('fireBtn', 'fire', () => shoot());
+    document.getElementById('useBtn').addEventListener('pointerdown', () => { touchState.use = true; ensureAudio(); if (game.running) tryUse(); setTimeout(() => touchState.use = false, 50); });
+
+    function resize() {
+      const mobile = window.matchMedia('(pointer:coarse)').matches;
+      ui.mode.textContent = mobile ? 'Touch: move + turn + fire + use' : 'Desktop: WASD + Mouse + Click';
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    resetWorld();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
